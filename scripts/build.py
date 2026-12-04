@@ -127,11 +127,29 @@ def make_card(item):
     img.save(out, "JPEG", quality=88)
 
 def rel_block(item, by_keyword):
+    # 관련 키워드: 작은 칩 링크가 아니라 큰 배너 카드로 (2026-12-04 순환 강화).
     rel = [by_keyword[r] for r in item.get("related", []) if r in by_keyword]
     if not rel:
         return ""
-    links = "".join(f'<a class="chip" href="/d/{r["slug"]}.html">{esc(r["keyword"])} 꿈해몽</a>' for r in rel)
-    return f'<section class="rel"><h2>함께 보는 꿈해몽</h2><div class="chips">{links}</div></section>'
+    cards = "".join(
+        f'<a href="/d/{r["slug"]}.html" style="display:flex;justify-content:space-between;align-items:center;'
+        f'background:#FFF7EF;border:2px solid #FF6A00;border-radius:14px;padding:16px 20px;margin:10px 0;'
+        f'color:#1c2430;text-decoration:none">'
+        f'<span><span style="display:block;font-size:18.5px;font-weight:800;color:#123a6d">{esc(r["keyword"])} 꿈해몽</span>'
+        f'<span style="display:block;font-size:13.5px;color:#7a8699;margin-top:2px">상황 {len(r["situations"])}가지 풀이</span></span>'
+        f'<span style="color:#123a6d;font-weight:800;font-size:15px;white-space:nowrap">해몽 보기 ›</span></a>'
+        for r in rel)
+    return f'<section class="rel"><h2>함께 보는 꿈해몽</h2>{cards}</section>'
+
+def big_sit_banner(item, m, o):
+    """같은 키워드의 다른 상황을 큰 남색 배너 카드로 (결과 페이지 내부 순환용, 인라인 스타일)."""
+    return (
+        f'<a href="/d/{item["slug"]}/{m}.html" style="display:block;background:#FF6A00;color:#fff;box-shadow:0 4px 14px rgba(255,106,0,.45);'
+        f'border-radius:14px;padding:18px 20px;margin:12px 0;text-decoration:none">'
+        f'<span style="display:block;font-size:19px;font-weight:800;line-height:1.45">{esc(o["title"])}'
+        f'<span style="display:inline-block;background:rgba(255,255,255,.18);border-radius:20px;'
+        f'padding:2px 9px;font-size:12.5px;font-weight:700;margin-left:8px;vertical-align:middle">{esc(o["tone"])}</span></span>'
+        f'<span style="display:block;margin-top:5px;color:#f3c969;font-weight:700;font-size:14.5px">이 꿈 해몽도 보기 ›</span></a>')
 
 def landing(item, by_keyword):
     kw = item["keyword"]
@@ -167,13 +185,18 @@ def result_page(item, n, s, by_keyword):
     parts.append(ad())
     parts.append(f'<section class="sit"><p class="meaning">{esc(s["meaning"])}</p></section>')
     parts.append(ad())
-    others = []
-    for m, o in enumerate(item["situations"], 1):
-        if m == n:
-            continue
-        others.append(f'<a class="sitbtn small" href="/d/{item["slug"]}/{m}.html"><span class="sitbtn-t">{esc(o["title"])}</span><span class="sitbtn-go">결과 확인하기 ›</span></a>')
-    parts.append(f'<section class="pick"><h2>다른 {esc(kw)} 꿈도 확인해 보세요</h2>' + "".join(others) + "</section>")
+    # 다른 상황 순환 (2026-12-04 강화): 현재 상황 다음부터 순서대로 3개는 큰 배너 카드,
+    # 나머지는 기존 작은 버튼으로. 전부 실제 결과 페이지로 이동하는 링크다.
+    sits = item["situations"]
+    order = [((n - 1 + k) % len(sits)) + 1 for k in range(1, len(sits))]
+    banners = "".join(big_sit_banner(item, m, sits[m - 1]) for m in order[:3])
+    others = "".join(
+        f'<a class="sitbtn small" href="/d/{item["slug"]}/{m}.html"><span class="sitbtn-t">{esc(sits[m - 1]["title"])}</span><span class="sitbtn-go">결과 확인하기 ›</span></a>'
+        for m in order[3:])
+    parts.append(f'<section class="pick"><h2>다른 {esc(kw)} 꿈도 확인해 보세요</h2>' + banners + others + "</section>")
     parts.append(rel_block(item, by_keyword))
+    cslug = CAT_SLUG.get(item["category"], "things")
+    parts.append(f'<p style="margin:14px 0"><a href="/c/{cslug}.html" style="display:block;background:#FFEFE0;border-radius:12px;padding:15px 20px;text-align:center;font-weight:800;color:#C65300;font-size:16.5px;text-decoration:none">{esc(item["category"])} 꿈해몽 전체 보기 ›</a></p>')
     parts.append(f'<p class="center"><a class="btn" href="/">다른 꿈 검색하기</a></p>')
     parts.append(FOOT)
     return "".join(parts)
